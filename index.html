@@ -111,9 +111,13 @@ async function loadMatches(){
 
   const results=await Promise.all(requests);
   let events=[];
-  results.forEach(({data,league})=>{
+  events.forEach(({event,league,leagueLogo})=>{
    if(data && data.events){
-    data.events.forEach(event=>events.push({event,league:league.name}));
+    data.events.forEach(event=>events.push({
+ event,
+ league:league.name,
+ leagueLogo:data.leagues?.[0]?.logos?.[0]?.href || ""
+}));
    }
   });
 
@@ -143,7 +147,10 @@ const homeLogo=home.team.logo || home.team.logos?.[0]?.href || "";
 const awayLogo=away.team.logo || away.team.logos?.[0]?.href || "";
 
 card.innerHTML=`
-<div class="league">${league}</div>
+<div class="league" style="display:flex;align-items:center;gap:8px">
+ ${leagueLogo ? `<img src="${leagueLogo}" style="width:25px;height:25px;object-fit:contain" onerror="this.style.display='none'">` : ""}
+ <span>${league}</span>
+</div>
 <div class="teams">
  <div class="team" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
   ${homeLogo ? `<img src="${homeLogo}" style="width:32px;height:32px;object-fit:contain" onerror="this.style.display='none'">` : ""}
