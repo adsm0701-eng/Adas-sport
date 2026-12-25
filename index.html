@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>Adas Sport</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#fff;font-family:Arial,sans-serif}
+header{background:#172438;padding:22px 16px;text-align:center;border-bottom:2px solid #263750}
+header h1{margin:0;color:#39d98a;font-size:27px}
+header p{margin:8px 0 0;color:#bdc9d9;font-size:13px}
+main{max-width:650px;margin:auto;padding:16px}
+.tabs{display:flex;gap:8px;margin:12px 0 18px}
+button{border:0;border-radius:10px;padding:13px 8px;background:#263750;color:#fff;font-size:14px;flex:1;cursor:pointer}
+button.active{background:#16a66a;color:white;font-weight:bold}
+h3{font-size:17px;color:#39d98a}
+#matches{display:grid;gap:12px}
+.match{background:#1b2a40;border:1px solid #30435d;border-radius:13px;padding:15px}
+.league{color:#39d98a;font-size:13px;margin-bottom:13px}
+.teams{display:flex;align-items:center;justify-content:space-between;text-align:center;gap:8px}
+.team{flex:1;font-weight:bold;font-size:15px}
+.vs{color:#a9b9cc;font-size:13px}
+.time{text-align:center;color:#fff;margin-top:14px;font-size:14px}
+.status{text-align:center;color:#a9b9cc;font-size:12px;margin-top:7px}
+#message{text-align:center;color:#bdc9d9;padding:30px 10px}
+.refresh{width:100%;margin:15px 0;background:#263750}
+footer{text-align:center;color:#8293a9;font-size:12px;padding:25px}
+</style>
+</head>
+<body>
+<header>
+<h1>⚽ ADAS SPORT</h1>
+<p>كل مواعيد كرة القدم في مكان واحد</p>
+</header>
+
+<main>
+<div class="tabs">
+<button class="active" onclick="changeDay(0,this)">اليوم</button>
+<button onclick="changeDay(1,this)">بكرة</button>
+<button onclick="changeDay(2,this)">القادمة</button>
+</div>
+
+<h3 id="dayTitle">مباريات اليوم</h3>
+<div id="matches">
+<div id="message">جاري تحميل المباريات...</div>
+</div>
+
+<button class="refresh" onclick="loadMatches()">↻ تحديث المباريات</button>
+</main>
+
+<footer>ADAS SPORT © 2026</footer>
+
+<script>
+const leagues = [
+{ name:"الدوري الإنجليزي", code:"eng.1" },
+{ name:"الدوري الإسباني", code:"esp.1" },
+{ name:"الدوري الإيطالي", code:"ita.1" },
+{ name:"الدوري الألماني", code:"ger.1" },
+{ name:"الدوري الفرنسي", code:"fra.1" },
+{ name:"دوري أبطال أوروبا", code:"uefa.champions" },
+{ name:"الدوري المصري", code:"egy.1" }
+];
+
+let selectedDay = 0;
+
+function cairoDate(offset){
+ const d = new Date();
+ d.setDate(d.getDate()+offset);
+ return new Intl.DateTimeFormat("en-CA",{
+  timeZone:"Africa/Cairo",
+  year:"numeric",month:"2-digit",day:"2-digit"
+ }).format(d).replaceAll("-","");
+}
+
+function changeDay(day,button){
+ selectedDay=day;
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+ document.getElementById("dayTitle").textContent=
+ day===0?"مباريات اليوم":day===1?"مباريات بكرة":"المباريات القادمة";
+ loadMatches();
+}
+
+function formatTime(date){
+ return new Intl.DateTimeFormat("ar-EG",{
+  timeZone:"Africa/Cairo",
+  hour:"2-digit",minute:"2-digit"
+ }).format(new Date(date));
+}
+
+async function loadMatches(){
+ const area=document.getElementById("matches");
+ area.innerHTML='<div id="message">جاري تحميل المباريات...</div>';
+
+ let dates=[];
+ if(selectedDay===0) dates=[cairoDate(0)];
+ if(selectedDay===1) dates=[cairoDate(1)];
+ if(selectedDay===2) dates=Array.from({length:7},(_,i)=>cairoDate(i+1));
+
+ try{
+  const requests=[];
+  for(const league of leagues){
+   for(const date of dates){
+    const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.code}/scoreboard?dates=${date}`;
+    requests.push(fetch(url).then(r=>r.ok?r.json():null).then(data=>({data,league})).catch(()=>({data:null,league})));
+   }
+  }
+
+  const results=await Promise.all(requests);
+  let events=[];
+  results.forEach(({data,league})=>{
+   if(data && data.events){
+    data.events.forEach(event=>events.push({event,league:league.name}));
+   }
+  });
+
+  const unique=new Map();
+  events.forEach(item=>unique.set(item.event.id,item));
+  events=Array.from(unique.values()).sort((a,b)=>
+   new Date(a.event.date)-new Date(b.event.date)
+  );
+
+  area.innerHTML="";
+  if(events.length===0){
+   area.innerHTML='<div id="message">لا توجد مباريات متاحة في الوقت الحالي.<br>حاول التحديث لاحقاً.</div>';
+   return;
+  }
+
+  events.forEach(({event,league})=>{
+   const competition=event.competitions?.[0];
+   const competitors=competition?.competitors||[];
+   const home=competitors.find(t=>t.homeAway==="home")||competitors[0];
+   const away=competitors.find(t=>t.homeAway==="away")||competitors[1];
+   if(!home||!away)return;
+
+   const status=competition.status?.type?.shortDetail||"";
+   const card=document.createElement("div");
+   card.className="match";
+   card.innerHTML=`
+    <div class="league">${league}</div>
+    <div class="teams">
+     <div class="team">${home.team.displayName||home.team.name}</div>
+     <div class="vs">VS</div>
+     <div class="team">${away.team.displayName||away.team.name}</div>
+    </div>
+    <div class="time">🕒 ${formatTime(event.date)} بتوقيت مصر</div>
+    <div class="status">${status}</div>
+   `;
+   area.appendChild(card);
+  });
+ }catch(error){
+  area.innerHTML='<div id="message">تعذر تحميل المباريات. تأكد من الإنترنت وحاول مرة أخرى.</div>';
+ }
+}
+
+loadMatches();
+</script>
+</body>
+</html>
