@@ -138,17 +138,27 @@ async function loadMatches(){
 
    const status=competition.status?.type?.shortDetail||"";
    const card=document.createElement("div");
-   card.className="match";
-   card.innerHTML=`
-    <div class="league">${league}</div>
-    <div class="teams">
-     <div class="team">${home.team.displayName||home.team.name}</div>
-     <div class="vs">VS</div>
-     <div class="team">${away.team.displayName||away.team.name}</div>
-    </div>
-    <div class="time">🕒 ${formatTime(event.date)} بتوقيت مصر</div>
-    <div class="status">${status}</div>
-   `;
+   
+const homeLogo=home.team.logo || home.team.logos?.[0]?.href || "";
+const awayLogo=away.team.logo || away.team.logos?.[0]?.href || "";
+
+card.innerHTML=`
+<div class="league">${league}</div>
+<div class="teams">
+ <div class="team" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
+  ${homeLogo ? `<img src="${homeLogo}" style="width:32px;height:32px;object-fit:contain" onerror="this.style.display='none'">` : ""}
+  <span>${home.team.displayName||home.team.name}</span>
+ </div>
+ <div class="vs">VS</div>
+ <div class="team" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
+  ${awayLogo ? `<img src="${awayLogo}" style="width:32px;height:32px;object-fit:contain" onerror="this.style.display='none'">` : ""}
+  <span>${away.team.displayName||away.team.name}</span>
+ </div>
+</div>
+<div class="time">🕒 ${formatTime(event.date)} بتوقيت مصر</div>
+<div class="status">${status}</div>
+`;
+
    area.appendChild(card);
   });
  }catch(error){
